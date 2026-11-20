@@ -48,11 +48,19 @@ textarea:focus,input:focus{border-color:var(--ac)}
 .note{background:var(--in);border-radius:14px;padding:10px 14px;font-weight:600;margin-bottom:10px;font-size:14px}
 .btn{transition:transform .1s}.btn:active{transform:scale(.97)}
 @media(max-width:480px){.score{grid-template-columns:repeat(2,1fr)}h1{font-size:22px}}
+mark{background:#fde047;color:#111;border-radius:4px;padding:0 2px}
 </style></head><body><div class="w">
 <header><h1>🔎 CARI JAWABAN ALFA</h1><p>Kalau ada syukur, kalau gak ada mau gimana lagi 😎</p><div class="st" id="st"></div></header>
+<div class="tabs"><button class="on" data-t="cek">🎯 Cek Soal</button><button data-t="kw">🗝️ Kata Kunci</button></div>
+<div id="cek">
 <div class="card"><label>📋 Tempel soalmu di sini (satu atau puluhan sekaligus)</label><textarea id="q" rows="9" placeholder="SOAL 1&#10;Berikut ini yang merupakan penyebab barang rusak adalah….&#10;A. …&#10;B. …&#10;&#10;SOAL 2&#10;…"></textarea>
 <div class="row"><button class="btn" id="go">🚀 Cari Jawaban, Gaskeun!</button><button class="btn g" id="cp">📑 Salin Kunci</button><button class="btn g" id="clr">🧹 Hapus Jejak</button></div></div>
 <div id="out"></div>
+</div>
+<div id="kw" hidden>
+<div class="card"><label>🗝️ Ketik kata kunci (sebagian kata juga boleh)</label><input id="kwq" type="search" autocomplete="off" placeholder="contoh: kapasitas tumpuk"><div class="row"><button class="btn" id="kwgo">🔎 Cari</button><button class="btn g" id="kwclr">🧹 Hapus</button></div></div>
+<div id="kwout"></div></div>
+
 <p class="meta" style="text-align:center">🧠 Jawaban dari bank soal gabungan. “Konflik” = para sumber lagi berantem, kamu yang jadi hakimnya ⚖️😂</p>
 </div>
 <script src="bank.js"></script>

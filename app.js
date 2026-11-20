@@ -55,3 +55,32 @@ return`<div class="card res ${r.conf?'wa':'ok'}">${head}<div class="it"><div cla
 $('out').innerHTML=h;$('out').scrollIntoView({behavior:'smooth',block:'start'})}
 $('go').onclick=run;$('clr').onclick=()=>{$('q').value='';$('out').innerHTML='';res=[]};
 $('cp').onclick=async()=>{const t=[...document.querySelectorAll('.key span')].map(x=>x.textContent).join('\n');try{await navigator.clipboard.writeText(t);$('cp').textContent='✅ Tersalin'}catch(e){$('cp').textContent='😬 Gagal'}setTimeout(()=>$('cp').textContent='📑 Salin Kunci',1500)};
+
+/* ===== Cari pakai kata kunci ===== */
+let HS=null,HA=null,kwList=[],kwShown=0,kwTokens=[];
+function kwBuild(){if(HS)return;HS=B.map(e=>N(e[0]));HA=B.map((e,i)=>N(e[0]+' '+e[1].join(' ')+' '+e[2].map(a=>a[0]).join(' ')))}
+function kwSearch(q){kwBuild();const tk=N(q).split(' ').filter(w=>w.length>=2);if(!tk.length)return{tk,list:[]};const r=[];
+for(let i=0;i<B.length;i++){const h=HA[i];let ok=true;for(const t of tk)if(!h.includes(t)){ok=false;break}if(!ok)continue;
+let s=0;for(const t of tk)if(HS[i].includes(t))s+=3;else s+=1;r.push([i,s-HS[i].length/1000])}
+r.sort((a,b)=>b[1]-a[1]);return{tk,list:r.map(x=>x[0])}}
+function hl(s,tk){if(!tk.length)return esc(s);const re=new RegExp('('+tk.map(t=>t.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')).join('|')+')','ig');return s.split(re).map((p,i)=>i%2?'<mark>'+esc(p)+'</mark>':esc(p)).join('')}
+function ansOf(e){const g=[];e[2].forEach(([t,src])=>{const c=canon(t)||N(t);const f=g.find(x=>x.c===c);if(f)f.n+=src.length;else g.push({c,t:canon(t)==='T'?'Benar':canon(t)==='F'?'Salah':t,n:src.length})});return g.sort((a,b)=>b.n-a.n)}
+function kwCard(i,tk){const e=B[i],g=ansOf(e),top=g[0],nt=N(top.t);
+let h='<div class="card res '+(g.length>1?'wa':'ok')+'"><div class="at" style="font-size:15px">'+hl(e[0],tk)+'</div>';
+if(e[1].length)h+='<ul class="opts">'+e[1].map(o=>{const no=N(o);const hit=no===nt||(nt.length>=4&&no.startsWith(nt));return'<li class="'+(hit?'hit':'')+'">'+hl(o,tk)+'</li>'}).join('')+'</ul>';
+h+='<div class="ans">✅ Jawaban: '+hl(top.t,tk)+'</div>';
+g.slice(1).forEach(x=>h+='<div class="ans alt">⚠️ Versi lain: '+esc(x.t)+'</div>');
+return h+'</div>'}
+function kwRender(more){const box=$('kwout');if(!more){const r=kwSearch($('kwq').value);kwList=r.list;kwTokens=r.tk;kwShown=0;box.innerHTML='';
+if(!r.tk.length){box.innerHTML='<div class="empty">🗝️ Ketik kata kunci, misal: <b>kapasitas tumpuk</b></div>';return}
+if(!kwList.length){box.innerHTML='<div class="empty">🤷 Gak ada yang cocok. Coba kata yang lebih pendek.</div>';return}
+box.insertAdjacentHTML('beforeend','<div class="note" id="kwn"></div><div id="kwl"></div><div class="row" id="kwm"></div>')}
+const next=kwList.slice(kwShown,kwShown+30);$('kwl').insertAdjacentHTML('beforeend',next.map(i=>kwCard(i,kwTokens)).join(''));kwShown+=next.length;
+$('kwn').innerHTML='🗝️ <b>'+kwList.length.toLocaleString('id')+'</b> soal cocok, tampil '+kwShown;
+$('kwm').innerHTML=kwShown<kwList.length?'<button class="btn g" id="kwmore">➕ Tampilkan 30 lagi</button>':'';
+const mb=$('kwmore');if(mb)mb.onclick=()=>kwRender(true)}
+let kwT=null;
+$('kwq').oninput=()=>{clearTimeout(kwT);kwT=setTimeout(()=>kwRender(false),250)};
+$('kwgo').onclick=()=>kwRender(false);
+$('kwclr').onclick=()=>{$('kwq').value='';kwRender(false)};
+document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{document.querySelectorAll('.tabs button').forEach(x=>x.classList.toggle('on',x===b));$('cek').hidden=b.dataset.t!=='cek';$('kw').hidden=b.dataset.t!=='kw'});
