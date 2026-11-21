@@ -83,4 +83,54 @@ let kwT=null;
 $('kwq').oninput=()=>{clearTimeout(kwT);kwT=setTimeout(()=>kwRender(false),250)};
 $('kwgo').onclick=()=>kwRender(false);
 $('kwclr').onclick=()=>{$('kwq').value='';kwRender(false)};
-document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{document.querySelectorAll('.tabs button').forEach(x=>x.classList.toggle('on',x===b));$('cek').hidden=b.dataset.t!=='cek';$('kw').hidden=b.dataset.t!=='kw'});
+document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{document.querySelectorAll('.tabs button').forEach(x=>x.classList.toggle('on',x===b));$('cek').hidden=b.dataset.t!=='cek';$('kw').hidden=b.dataset.t!=='kw';$('lat').hidden=b.dataset.t!=='lat';if(b.dataset.t==='lat')latInit()});
+
+/* ===== Latihan soal + login (data tersimpan di HP ini) ===== */
+const LS={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){return false}}};
+const mem={users:{},cur:null};
+const U=()=>LS.get('cja_users')||mem.users;
+function saveU(u){mem.users=u;LS.set('cja_users',u)}
+function curUser(){return LS.get('cja_cur')||mem.cur}
+function setCur(n){mem.cur=n;if(n)LS.set('cja_cur',n);else{try{localStorage.removeItem('cja_cur')}catch(e){}}}
+async function hashPin(n,p){try{const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('cja|'+n+'|'+p));return[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}catch(e){let h=5381;for(const c of 'cja|'+n+'|'+p)h=((h<<5)+h+c.charCodeAt(0))>>>0;return'x'+h}}
+const shuf=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+let POOL=null,sess=null;
+function catOf(e){const s=S[e[2][0][1][0]]||'Lainnya';return s.replace(/^(BERSIH|VS|SEMUA)\//,'').replace(/(_\d+)+$/,'').replace(/_/g,' ').trim()||'Lainnya'}
+function buildPool(){if(POOL)return POOL;POOL=[];B.forEach((e,i)=>{const g=ansOf(e);if(g.length!==1)return;const a=g[0],cat=catOf(e);
+if(e[1].length>=2){const na=N(a.t);let ix=e[1].findIndex(o=>N(o)===na);if(ix<0&&na.length>=4){const m=e[1].map((o,j)=>[j,N(o)]).filter(x=>x[1].startsWith(na));if(m.length===1)ix=m[0][0]}if(ix<0)return;POOL.push({i,cat,opts:e[1],ans:ix,key:N(e[0])})}
+else{const c=canon(a.t);if(c)POOL.push({i,cat,opts:['Benar','Salah'],ans:c==='T'?0:1,key:N(e[0]),tf:1})}});return POOL}
+function latInit(){const u=U()[curUser()];if(u)renderHome();else renderLogin()}
+function renderLogin(msg){$('lat').innerHTML=`<div class="card"><div class="at" style="font-size:17px">🔐 Login dulu, bro</div><div class="meta" style="margin-bottom:10px">Latihan soal butuh akun supaya skor dan soal yang salah tersimpan di HP ini.</div><label>👤 Nama</label><input id="ln" autocomplete="username" maxlength="20" placeholder="nama kamu"><div style="height:10px"></div><label>🔑 Kata sandi (min. 4 karakter)</label><input id="lp" type="password" autocomplete="current-password" maxlength="30"><div class="row"><button class="btn" id="lin">🔑 Masuk</button><button class="btn g" id="lreg">📝 Daftar</button></div><div class="meta" id="lmsg" style="margin-top:8px">${msg||''}</div></div>`;
+$('lin').onclick=()=>doAuth(false);$('lreg').onclick=()=>doAuth(true)}
+async function doAuth(reg){const n=$('ln').value.trim(),p=$('lp').value,m=$('lmsg');if(n.length<2){m.textContent='⚠️ Nama minimal 2 huruf.';return}if(p.length<4){m.textContent='⚠️ Kata sandi minimal 4 karakter.';return}
+const us=U(),k=n.toLowerCase(),h=await hashPin(k,p);
+if(reg){if(us[k]){m.textContent='⚠️ Nama itu sudah dipakai. Coba Masuk, atau pakai nama lain.';return}us[k]={name:n,h,hist:[],wrong:[],tot:0,ok:0};saveU(us)}
+else if(!us[k]||us[k].h!==h){m.textContent='❌ Nama atau kata sandi salah.';return}
+setCur(k);renderHome()}
+function renderHome(msg){const u=U()[curUser()];if(!u){renderLogin();return}buildPool();
+const cats={};POOL.forEach(q=>cats[q.cat]=(cats[q.cat]||0)+1);const cl=Object.entries(cats).filter(x=>x[1]>=10).sort((a,b)=>b[1]-a[1]);
+const acc=u.tot?Math.round(100*u.ok/u.tot):0,wk=new Set(POOL.map(q=>q.key)),wr=u.wrong.filter(k=>wk.has(k)).length;
+const hist=u.hist.slice(0,5).map(x=>`<div class="cand"><b>${new Date(x.t).toLocaleDateString('id-ID',{day:'numeric',month:'short'})}</b> · ${esc(x.cat)} · ${x.ok}/${x.n} <small>(${Math.round(100*x.ok/x.n)}%)</small></div>`).join('');
+$('lat').innerHTML=`<div class="card"><div class="at" style="font-size:17px">👋 Halo, ${esc(u.name)}!</div><div class="score" style="margin:10px 0 0"><div class="sc"><b>${u.hist.length}</b><span>SESI 📚</span></div><div class="sc ok"><b>${u.ok}</b><span>BENAR ✅</span></div><div class="sc no"><b>${u.tot-u.ok}</b><span>SALAH ❌</span></div><div class="sc cf"><b>${acc}%</b><span>AKURASI 🎯</span></div></div></div>
+<div class="card"><label>📂 Kategori</label><select id="lc"><option value="">🌐 Semua kategori (${POOL.length})</option>${cl.map(x=>`<option value="${esc(x[0])}">${esc(x[0])} (${x[1]})</option>`).join('')}</select><div style="height:10px"></div><label>🔢 Jumlah soal</label><select id="lj"><option>10</option><option selected>20</option><option>30</option><option>50</option></select>
+<div class="row"><button class="btn" id="lst">🚀 Mulai Latihan</button><button class="btn g" id="lwr" ${wr?'':'disabled'}>🔁 Ulang yang salah (${wr})</button></div><div class="meta" style="margin-top:8px">${msg||''}</div></div>
+${hist?'<div class="card"><label>🕒 Riwayat terakhir</label>'+hist+'</div>':''}<div class="row"><button class="btn g" id="lout">🚪 Keluar</button></div>`;
+$('lst').onclick=()=>startSess($('lc').value,+$('lj').value,false);$('lwr').onclick=()=>startSess('',+$('lj').value,true);$('lout').onclick=()=>{setCur(null);renderLogin()}}
+function startSess(cat,n,wo){const u=U()[curUser()];let pl=POOL.filter(q=>!cat||q.cat===cat);if(wo){const w=new Set(u.wrong);pl=POOL.filter(q=>w.has(q.key))}
+pl=shuf(pl).slice(0,n);if(!pl.length){renderHome('🤷 Belum ada soal di situ.');return}
+sess={q:pl.map(q=>({...q,ord:q.tf?q.opts.map((_,i)=>i):shuf(q.opts.map((_,i)=>i))})),i:0,ok:0,wrong:[],right:[],cat:wo?'Soal yang salah':(cat||'Semua kategori'),done:0};renderQ()}
+function renderQ(){const s=sess,q=s.q[s.i],e=B[q.i],pct=Math.round(100*s.i/s.q.length);
+$('lat').innerHTML=`<div class="card"><div class="meta" style="display:flex;justify-content:space-between"><span>📝 Soal ${s.i+1}/${s.q.length}</span><span>✅ ${s.ok} · ❌ ${s.wrong.length}</span></div><div class="bar"><i style="width:${pct}%"></i></div><div class="at" style="font-size:16px;margin:12px 0">${esc(e[0])}</div><div>${q.ord.map((j,k)=>`<button class="opt" data-j="${j}"><b>${L5[k]}.</b> ${esc(q.opts[j])}</button>`).join('')}</div><div id="lf"></div></div>`;
+$('lat').querySelectorAll('.opt').forEach(b=>b.onclick=()=>pick(+b.dataset.j))}
+function pick(j){const s=sess,q=s.q[s.i];if(s.done)return;s.done=1;const ok=j===q.ans;
+$('lat').querySelectorAll('.opt').forEach(b=>{const x=+b.dataset.j;b.disabled=true;if(x===q.ans)b.classList.add('good');else if(x===j)b.classList.add('bad')});
+if(ok){s.ok++;s.right.push(q.key)}else s.wrong.push(q);
+const OK=['Mantap! 🔥','Benar bro 😎','Gaskeun, bener! 🚀','Otak encer 🧠✨'],NO=['Yah salah 😅','Hampir… tapi bukan 🙃','Aduh, ikhlasin aja 🕊️','Salah, tapi gapapa 🤗'],r=a=>a[Math.floor(Math.random()*a.length)];
+$('lf').innerHTML=`<div class="note">${ok?r(OK):r(NO)+'<br>✅ Jawaban benar: <b>'+esc(q.opts[q.ans])+'</b>'}</div><div class="row"><button class="btn" id="lnx">${s.i+1<s.q.length?'Lanjut ➡️':'🏁 Selesai'}</button></div>`;
+$('lnx').onclick=()=>{s.i++;s.done=0;s.i<s.q.length?renderQ():finish()}}
+function finish(){const s=sess,us=U(),u=us[curUser()],n=s.q.length,pc=Math.round(100*s.ok/n);
+u.tot+=n;u.ok+=s.ok;u.hist.unshift({t:Date.now(),cat:s.cat,n,ok:s.ok});u.hist=u.hist.slice(0,20);
+const w=new Set(u.wrong);s.right.forEach(k=>w.delete(k));s.wrong.forEach(q=>w.add(q.key));u.wrong=[...w].slice(-300);saveU(us);
+const cm=pc>=90?'🏆 Sakti! Siap ujian!':pc>=70?'😎 Mantap, dikit lagi!':pc>=50?'🙂 Lumayan, belajar lagi ya':'😭 Waduh… ikhlasin, lanjut belajar 📚';
+$('lat').innerHTML=`<div class="card"><div style="text-align:center"><div style="font-family:Bungee,system-ui;font-size:44px">${pc}%</div><div class="at">${cm}</div><div class="meta">Benar ${s.ok} dari ${n}</div></div></div>`+(s.wrong.length?`<div class="card"><label>❌ Yang salah (cek jawaban benarnya)</label>`+s.wrong.map(q=>`<div class="cand"><div class="at" style="font-size:14px">${esc(B[q.i][0])}</div><div class="ans">✅ ${esc(q.opts[q.ans])}</div></div>`).join('')+'</div>':'')+`<div class="row"><button class="btn" id="lag">🔁 Latihan lagi</button></div>`;
+$('lag').onclick=()=>renderHome()}
